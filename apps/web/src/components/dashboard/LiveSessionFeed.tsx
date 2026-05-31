@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { PhoneCall, PhoneOff, AlertTriangle, Clock } from 'lucide-react';
+import Link from 'next/link';
 
 interface Session {
   id: string;
@@ -82,7 +83,7 @@ export function LiveSessionFeed({ businessId }: LiveSessionFeedProps) {
           : '—';
 
         return (
-          <a
+          <Link
             key={session.id}
             href={`/dashboard/sessions/${session.id}`}
             className="flex items-center gap-4 px-4 py-3 rounded-xl bg-white/2 border border-white/5 hover:bg-white/4 hover:border-indigo-500/25 transition-all group"
@@ -124,7 +125,7 @@ export function LiveSessionFeed({ businessId }: LiveSessionFeedProps) {
 
             {/* Time */}
             <span className="text-white/25 text-xs">{startTime}</span>
-          </a>
+          </Link>
         );
       })}
     </div>

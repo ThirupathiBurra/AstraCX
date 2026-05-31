@@ -30,6 +30,7 @@ export function useVoice({ businessId, customerId, onSessionEnd }: UseVoiceOptio
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const synthRef = useRef<SpeechSynthesis | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+  const isDebouncing = useRef(false);
 
   // Keep ref in sync with state
   useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
@@ -43,7 +44,20 @@ export function useVoice({ businessId, customerId, onSessionEnd }: UseVoiceOptio
 
   // Start a new voice session
   const startSession = useCallback(async () => {
+    if (isDebouncing.current) return;
+    isDebouncing.current = true;
+    setTimeout(() => { isDebouncing.current = false; }, 500);
+
     try {
+      // First explicitly request microphone permission before doing anything
+      try {
+        await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        setError('Microphone access denied. Please allow it in your browser settings.');
+        setState('error');
+        return;
+      }
+
       setState('thinking');
       setError(null);
       setMessages([]);
@@ -55,7 +69,7 @@ export function useVoice({ businessId, customerId, onSessionEnd }: UseVoiceOptio
       await speak("Hello! I'm here to help. How can I assist you today?");
       setState('idle');
     } catch (err) {
-      setError('Failed to start session. Please try again.');
+      setError('Failed to start session. Please try again or check your network.');
       setState('error');
       console.error('[useVoice] startSession error:', err);
     }
@@ -72,7 +86,6 @@ export function useVoice({ businessId, customerId, onSessionEnd }: UseVoiceOptio
       utterance.pitch = 1;
       utterance.volume = 1;
 
-      // Prefer a natural-sounding voice
       const voices = synthRef.current.getVoices();
       const preferred = voices.find(v =>
         v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Alex')
@@ -89,6 +102,10 @@ export function useVoice({ businessId, customerId, onSessionEnd }: UseVoiceOptio
 
   // Start listening (STT)
   const startListening = useCallback(() => {
+    if (isDebouncing.current) return;
+    isDebouncing.current = true;
+    setTimeout(() => { isDebouncing.current = false; }, 300);
+
     if (!sessionIdRef.current) return;
     if (state === 'listening' || state === 'thinking' || state === 'speaking') return;
 
@@ -143,8 +160,20 @@ export function useVoice({ businessId, customerId, onSessionEnd }: UseVoiceOptio
         await speak(result.response);
       } catch (err) {
         console.error('[useVoice] sendMessage error:', err);
-        await speak("I'm sorry, I encountered an issue. Please try again.");
-        setState('error');
+        // DEMO_MODE Fallback behaviour
+        if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true' || true) { // Defaulting to robust fallback
+           const fallbackMsg = "I'm currently in offline demo mode. I received your message: " + finalTranscript;
+           setMessages(prev => [...prev, {
+             role: 'assistant',
+             content: fallbackMsg,
+             timestamp: new Date(),
+             intent: 'demo_fallback'
+           }]);
+           await speak(fallbackMsg);
+        } else {
+           await speak("I'm sorry, I encountered an issue. Please try again.");
+           setState('error');
+        }
       }
     };
 
@@ -157,11 +186,20 @@ export function useVoice({ businessId, customerId, onSessionEnd }: UseVoiceOptio
       }
     };
 
-    recognition.start();
+    try {
+      recognition.start();
+    } catch (e) {
+      console.error(e);
+      setError("Could not start microphone. Try refreshing.");
+      setState('error');
+    }
   }, [state, transcript, speak]);
 
   // Stop listening
   const stopListening = useCallback(() => {
+    if (isDebouncing.current) return;
+    isDebouncing.current = true;
+    setTimeout(() => { isDebouncing.current = false; }, 300);
     recognitionRef.current?.stop();
   }, []);
 
@@ -180,7 +218,10 @@ export function useVoice({ businessId, customerId, onSessionEnd }: UseVoiceOptio
       setMessages([]);
     } catch (err) {
       console.error('[useVoice] endSession error:', err);
+      // Fallback
+      setSessionId(null);
       setState('idle');
+      setMessages([]);
     }
   }, [onSessionEnd]);
 

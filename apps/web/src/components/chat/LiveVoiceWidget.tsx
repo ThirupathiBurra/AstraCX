@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useGeminiLive } from '@/hooks/useGeminiLive';
 import { Mic, MicOff, Loader2, PhoneOff } from 'lucide-react';
 
@@ -15,6 +15,7 @@ export function LiveVoiceWidget({ businessId, sessionId, customerId, backendUrl 
     isConnected,
     isListening,
     isSpeaking,
+    isDemoMode,
     transcript,
     error,
     connect,
@@ -23,11 +24,30 @@ export function LiveVoiceWidget({ businessId, sessionId, customerId, backendUrl 
   } = useGeminiLive({ businessId, sessionId, customerId, backendUrl });
 
   const [connecting, setConnecting] = useState(false);
+  const isDebouncing = useRef(false);
 
   const handleConnect = async () => {
+    if (isDebouncing.current) return;
+    isDebouncing.current = true;
+    setTimeout(() => { isDebouncing.current = false; }, 500);
+
     setConnecting(true);
     await connect();
     setConnecting(false);
+  };
+
+  const handleToggle = () => {
+    if (isDebouncing.current) return;
+    isDebouncing.current = true;
+    setTimeout(() => { isDebouncing.current = false; }, 300);
+    toggleListening();
+  };
+
+  const handleDisconnect = () => {
+    if (isDebouncing.current) return;
+    isDebouncing.current = true;
+    setTimeout(() => { isDebouncing.current = false; }, 300);
+    disconnect();
   };
 
   return (
@@ -36,12 +56,12 @@ export function LiveVoiceWidget({ businessId, sessionId, customerId, backendUrl 
         <h3 className="font-semibold text-slate-800">Voice Assistant</h3>
         <div className="flex items-center gap-2">
           {isConnected && (
-            <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+            <span className={`flex items-center gap-1.5 text-xs font-medium ${isDemoMode ? 'text-amber-500' : 'text-emerald-600'}`}>
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isDemoMode ? 'bg-amber-400' : 'bg-emerald-400'}`}></span>
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${isDemoMode ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
               </span>
-              Connected
+              {isDemoMode ? 'Demo Mode' : 'Connected'}
             </span>
           )}
         </div>
@@ -96,7 +116,7 @@ export function LiveVoiceWidget({ businessId, sessionId, customerId, backendUrl 
         ) : (
           <>
             <button 
-              onClick={toggleListening}
+              onClick={handleToggle}
               className={
                 "flex items-center justify-center rounded-full w-12 h-12 transition-all duration-300 " +
                 (isListening 
@@ -108,7 +128,7 @@ export function LiveVoiceWidget({ businessId, sessionId, customerId, backendUrl 
             </button>
             
             <button 
-              onClick={disconnect}
+              onClick={handleDisconnect}
               className="flex items-center justify-center rounded-full w-12 h-12 bg-slate-800 text-white hover:bg-slate-900 transition-colors"
             >
               <PhoneOff className="w-5 h-5" />

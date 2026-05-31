@@ -83,7 +83,7 @@ Generate the executive summary, final churn risk, estimated NPS impact, key insi
   } catch (error: any) {
     if (process.env.DEMO_MODE === 'true' || error.message?.includes('429')) {
       console.log('[FollowUpAgent] Triggering DEMO_MODE fallback');
-      const isNegative = intelligenceTimeline.some(i => i.emotion === 'angry' || i.emotion === 'frustrated');
+      const isNegative = intelligenceTimeline.some(i => i.emotionalState === 'angry' || i.emotionalState === 'frustrated');
       
       return {
         sessionId,
