@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Businesses ───────────────────────────────────────────────────────────
+    // Anyone can read business info (needed for widget/demo)
+    // Only authenticated admins can write
+    match /businesses/{businessId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+
+      // FAQs: readable by all, writable by admins only
+      match /faqs/{faqId} {
+        allow read: if true;
+        allow write: if request.auth != null;
+      }
+
+      // Escalations: readable by admins, writable by Cloud Run backend
+      match /escalations/{escId} {
+        allow read: if request.auth != null;
+        allow write: if true; // backend service account writes here
+      }
+    }
+
+    // ─── Sessions ─────────────────────────────────────────────────────────────
+    // Anyone can read their own session (by sessionId in URL)
+    // Backend creates and updates sessions
+    match /sessions/{sessionId} {
+      allow read: if true;
+      allow create: if true; // backend creates sessions
+      allow update: if true; // backend updates session state
+
+      // Messages: readable by all, backend writes
+      match /messages/{messageId} {
+        allow read: if true;
+        allow write: if true;
+      }
+    }
+
+    // ─── Tickets ──────────────────────────────────────────────────────────────
+    match /tickets/{ticketId} {
+      allow read: if request.auth != null;
+      allow write: if true; // backend creates tickets
+    }
+
+    // ─── Orders (demo) ────────────────────────────────────────────────────────
+    match /orders/{orderId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // ─── Analytics ────────────────────────────────────────────────────────────
+    match /analytics/{businessId}/daily/{date} {
+      allow read: if true;
+      allow write: if true; // backend writes analytics
+    }
+  }
+}
